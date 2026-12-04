@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMH Estate | Property Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+:html,html,body{height:100%;margin:0}body{font:14px/1.45 "DM Sans",sans-serif;background:#f6f6f3;color:#20221f;overflow:hidden}*{box-sizing:border-box}.topbar{height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#08183b;color:#fff}.brand{display:flex;align-items:center;gap:10px;font:700 14px Manrope,sans-serif;letter-spacing:.06em;text-transform:uppercase}.brand img{width:30px;height:30px}.top-actions{display:flex;align-items:center;gap:8px}.top-actions button,.top-actions a{border:1px solid #ffffff55;background:transparent;color:#fff;border-radius:4px;padding:8px 11px;text-decoration:none;font-weight:600}.filters{display:flex;gap:6px}.filters button{border:0;background:transparent;color:#fff;padding:8px 10px;border-radius:4px}.filters button.active{background:#ffffff26}main{display:grid;grid-template-columns:350px 1fr;height:calc(100vh - 68px)}aside{background:#fff;border-right:1px solid #e4e5df;overflow:auto}.head{padding:20px}.head h1{font:700 24px Manrope;margin:6px 0}.head p{color:#72766e;margin:0}.card{display:grid;grid-template-columns:78px 1fr;gap:11px;width:100%;border:0;border-bottom:1px solid #e4e5df;background:#fff;text-align:left;padding:12px}.card:hover{background:#f6f6f2}.card img,.thumb-empty{width:78px;height:78px;object-fit:cover;border-radius:4px;background:#eceef1}.thumb-empty{display:grid;place-items:center;text-align:center;font-size:10px;color:#72766e}.copy{min-width:0}.copy h3{font:700 14px Manrope;margin:3px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.copy p{margin:3px 0;color:#72766e;font-size:12px}.copy strong{display:block;margin-top:5px}.map{position:relative}.map-wrap{position:absolute;inset:0}.marker{border:0;border-radius:4px;background:#777d86;color:#fff;padding:7px 9px;font-weight:700}.error{padding:30px;color:#72766e}@media(max-width:700px){.topbar{height:auto;min-height:60px;padding:8px 12px}.brand span{display:none}.top-actions button{display:none}main{grid-template-columns:1fr;height:calc(100vh - 60px)}aside{position:absolute;z-index:3;left:0;right:0;bottom:0;height:220px;border-top:1px solid #e4e5df}.map{height:calc(100% - 220px)}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="brand"><img src="smh_estate_fins.png" alt=""><span>SMH Estate</span></div><nav class="filters"><button class="active" data-type="all">All projects</button><button data-type="residential">Residential</button><button data-type="commercial">Commercial</button></nav><nav class="top-actions"><a href="tel:+918750815486">CONSULT NOW</a></nav></header>
+<main><aside><div class="head"><h1>Properties near you</h1><p id="count">Loading…</p></div><div id="list"></div></aside><div class="map"><div id="map" class="map-wrap"></div></div></main>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+let records=[],active="all",map,markers=[];
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function stableId(name){let h=0;for(const c of String(name||"")){h=((h<<5)-h+c.charCodeAt(0))|0}return Math.abs(h).toString(16)}
+function isCommercial(r){return /commercial|retail|shop|office/i.test(`${r.property_type||""} ${r.configurations||""}`)}
+function visible(){return records.filter(r=>active==="all"||(active==="commercial")===isCommercial(r))}
+function imageFor(r){return String(r.image_paths||"").split("|").map(v=>v.trim()).find(v=>/^property_images\/.+\.(jpg|jpeg|png|webp)$/i.test(v))||""}
+function render(){const rows=visible();document.querySelector("#count").textContent=`${rows.length} properties`;document.querySelector("#list").innerHTML=rows.length?rows.map(r=>{const id=r.id||stableId(r.project_name),img=imageFor(r);return `<button class="card" data-id="${esc(id)}">${img?`<img src="/${esc(img)}" alt="${esc(r.project_name)}">`:`<span class="thumb-empty">No verified photo</span>`}<span class="copy"><h3>${esc(r.project_name)}</h3><p>${esc(r.location||"")}</p><strong>${esc(r.price_as_listed||"Price on request")}</strong></span></button>`}).join(""):`<div class="error">No properties match this filter.</div>`;
+  markers.forEach(m=>m.remove());markers=[];if(!map)return;rows.forEach(r=>{if(!Number.isFinite(Number(r.latitude))||!Number.isFinite(Number(r.longitude)))return;const el=document.createElement("button");el.className="marker";el.textContent=r.price_as_listed||"View";el.onclick=()=>location.href=`property.html?id=${encodeURIComponent(r.id||stableId(r.project_name))}`;markers.push(new maplibregl.Marker({element:el}).setLngLat([Number(r.longitude),Number(r.latitude)]).addTo(map))})}
+async function start(){try{const res=await fetch("db/smh_estate_properties.json");if(!res.ok)throw new Error("Catalogue unavailable");const data=await res.json();records=(data.records||[]).map(r=>({...r,id:r.id||stableId(r.project_name)}));map=new maplibregl.Map({container:"map",style:"https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",center:[77.04,28.46],zoom:9.5,attributionControl:false});map.addControl(new maplibregl.NavigationControl({showCompass:false}),"bottom-right");map.on("load",render);render()}catch(e){document.querySelector("#count").textContent="Unable to load catalogue";document.querySelector("#list").innerHTML=`<div class="error">${esc(e.message)}</div>`}}
+document.querySelectorAll(".filters button").forEach(b=>b.onclick=()=>{active=b.dataset.type;document.querySelectorAll(".filters button").forEach(x=>x.classList.toggle("active",x===b));render()});document.querySelector("#list").onclick=e=>{const card=e.target.closest("[data-id]");if(card)location.href=`property.html?id=${encodeURIComponent(card.dataset.id)}`};start();
+</script>
+</body>
+</html>
